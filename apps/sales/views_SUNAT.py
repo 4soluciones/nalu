@@ -20,6 +20,7 @@ from django.views.decorators.csrf import csrf_exempt
 from .number_to_letters import numero_a_moneda
 from apps.comercial.models import Truck
 from ..users.user_helpers import get_subsidiary_by_user
+from .api_FACT import billing_entity_type_code, billing_sender_payload
 
 
 def send_bill(order_id):
@@ -570,13 +571,10 @@ def send_receipt_nubefact(order_id, is_demo=False):  # boleta de encomienda
     serie = order_obj.serial
     n_receipt = order_obj.correlative_sale
     details = OrderDetail.objects.filter(order=order_obj)
-    client_first_address = ""
+    sender = billing_sender_payload(order_obj)
+    client_first_address = sender['address']
+    client_document = sender['document_number']
     client_obj_sender = Client.objects.filter(orderaction__order=order_obj, orderaction__type='R').first()
-    if client_obj_sender.clientaddress_set.first():
-        client_first_address = client_obj_sender.clientaddress_set.first()
-    # client_document = client_obj_sender.clienttype_set.filter(document_type_id='01').first()
-    client_document_type_obj = client_obj_sender.clienttype_set.all().first()
-    client_document = client_document_type_obj.document_number
     register_date = utc_to_local(order_obj.create_at)
     formatdate = register_date.strftime("%d-%m-%Y")
 
@@ -626,11 +624,11 @@ def send_receipt_nubefact(order_id, is_demo=False):  # boleta de encomienda
         "serie": 'B' + serie[1:],
         "numero": n_receipt,
         "sunat_transaction": 1,
-        "cliente_tipo_de_documento": int(client_document_type_obj.document_type.id),
+        "cliente_tipo_de_documento": sender['entity_type_code'],
         "cliente_numero_de_documento": client_document,
-        "cliente_denominacion": client_obj_sender.names,
+        "cliente_denominacion": sender['names'] or (client_obj_sender.names if client_obj_sender else ''),
         "cliente_direccion": client_first_address,
-        "cliente_email": client_obj_sender.email,
+        "cliente_email": client_obj_sender.email if client_obj_sender else '',
         "cliente_email_1": "",
         "cliente_email_2": "",
         "fecha_de_emision": formatdate,
@@ -961,7 +959,7 @@ def send_receipt_passenger(order_id, is_demo=False):  # BOLETA boleto de viaje
         "serie": serie,
         "numero": n_receipt,
         "sunat_transaction": 1,
-        "cliente_tipo_de_documento": int(client_passenger_type_obj.document_type.id),
+        "cliente_tipo_de_documento": billing_entity_type_code(client_passenger_type_obj.document_type.id),
         "cliente_numero_de_documento": client_document,
         "cliente_denominacion": client_passenger_obj.names,
         "cliente_direccion": client_first_address,

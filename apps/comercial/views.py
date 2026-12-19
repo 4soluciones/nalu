@@ -432,6 +432,46 @@ def get_programmings(need_rendering, subsidiary_obj=None, company_obj=None, show
 
 # ----------------------------------------Guide------------------------------------
 
+DNI_CODE = '01'
+RUC_CODE = '06'
+OTROS_CODE = '-'
+DOC_DIGIT_LENGTH = {
+    DNI_CODE: 8,
+    RUC_CODE: 11,
+}
+
+
+def validate_identity_document(
+    doc_type,
+    doc_number,
+    name,
+    address='',
+    require_address_for_ruc=False,
+    party='cliente',
+):
+    """Valida DNI (8 dígitos + nombre) y RUC (11 dígitos + nombre y dirección). OTROS no restringe."""
+    doc_type = str(doc_type or '').strip()
+    doc_number = str(doc_number or '').strip()
+    name = str(name or '').strip()
+    address = str(address or '').strip()
+
+    if doc_type == OTROS_CODE:
+        return None
+
+    expected = DOC_DIGIT_LENGTH.get(doc_type)
+    if expected is None:
+        return None
+
+    label = 'DNI' if doc_type == DNI_CODE else 'RUC'
+    if not doc_number.isdigit() or len(doc_number) != expected:
+        return f'El {party} con {label} debe tener exactamente {expected} dígitos.'
+    if not name:
+        return f'El {party} con {label} debe tener nombre.'
+    if doc_type == RUC_CODE and require_address_for_ruc and not address:
+        return f'El {party} con RUC debe tener dirección.'
+    return None
+
+
 def new_guide(request):
     if not request.user.is_authenticated:
         return redirect('login')
@@ -534,8 +574,32 @@ def create_order(request):
             subsidiary_origin_obj = Subsidiary.objects.get(id=subsidiary_origin)
             subsidiary_destiny_obj = Subsidiary.objects.get(id=subsidiary_destiny)
         client_sender_nro_document = str(data_orders["Client_Sender_nro_document"])
+        client_sender_type = str(data_orders.get("Client_Sender_type") or '')
+        client_sender_address = str(data_orders.get("Client_Address_Sender") or '')
         code = str(data_orders.get("Code") or "").strip() or "0000"
         type_document = str(data_orders["Type"])
+
+        if service_type == 'E':
+            sender_error = validate_identity_document(
+                client_sender_type,
+                client_sender_nro_document,
+                client_sender_name,
+                address=client_sender_address,
+                require_address_for_ruc=True,
+                party='remitente',
+            )
+            if sender_error:
+                return JsonResponse({'error': sender_error}, status=HTTPStatus.BAD_REQUEST)
+            for data_addressee in data_orders.get('Addressees') or []:
+                addressee_error = validate_identity_document(
+                    data_addressee.get('DocumentType'),
+                    data_addressee.get('DocumentNumber'),
+                    data_addressee.get('Name'),
+                    require_address_for_ruc=False,
+                    party='destinatario',
+                )
+                if addressee_error:
+                    return JsonResponse({'error': addressee_error}, status=HTTPStatus.BAD_REQUEST)
 
         arrival_time = str(data_orders["Arrival_Time"])
         type_guide = str(data_orders["Type_Guide"])
@@ -588,9 +652,19 @@ def create_order(request):
                 if client_obj_sender.names != client_sender_name:
                     client_obj_sender.names = client_sender_name
                 client_obj_sender.save()
+                if client_sender_address:
+                    client_address = ClientAddress.objects.filter(client=client_obj_sender).first()
+                    if client_address:
+                        if client_address.address != client_sender_address:
+                            client_address.address = client_sender_address
+                            client_address.save()
+                    else:
+                        ClientAddress.objects.create(
+                            address=client_sender_address,
+                            client=client_obj_sender,
+                        )
 
             else:
-                client_sender_type = str(data_orders["Client_Sender_type"])
                 client_obj_sender = Client(
                     names=client_sender_name.upper(),
                     phone=client_sender_phone
@@ -602,7 +676,6 @@ def create_order(request):
                     document_type=get_document_type(client_sender_type),
                 )
                 client_type_sender_obj.save()
-                client_sender_address = str(data_orders["Client_Address_Sender"])
                 if client_sender_address:
                     client_address_sender_obj = ClientAddress(
                         address=client_sender_address,
@@ -903,6 +976,7 @@ DOCUMENT_TYPE_SUNAT = {
     '04': 'C. EXTRANJERÍA',
     '06': 'RUC',
     '07': 'PASAPORTE',
+    '-': 'OTROS',
 }
 
 
@@ -974,6 +1048,14 @@ def get_name_business(request):
                 nationality = client_found.nationality_id
                 phone = client_found.phone
                 return JsonResponse({'result': names, 'nationality': nationality, 'phone': phone}, status=HTTPStatus.OK)
+
+            elif type_document == OTROS_CODE:
+                client_found = client_obj_search.first()
+                return JsonResponse({
+                    'result': client_found.names or '',
+                    'address': '',
+                    'phone': client_found.phone or '',
+                }, status=HTTPStatus.OK)
 
             else:
                 data = {
@@ -1084,6 +1166,8 @@ def get_name_business(request):
                         response = JsonResponse(data)
                         response.status_code = HTTPStatus.INTERNAL_SERVER_ERROR
                         return response
+            elif type_document == OTROS_CODE:
+                return JsonResponse({'result': '', 'address': '', 'phone': ''}, status=HTTPStatus.OK)
             else:
                 data = {
                     'error': 'No esta registrado en la Base de Datos, favor de registrar manualmente'}

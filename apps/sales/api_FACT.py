@@ -1,3 +1,4 @@
+import json
 import requests
 
 from .format_to_dates import utc_to_local
@@ -10,6 +11,62 @@ GRAPHQL_URL = "https://ng.tuf4ctur4.net.pe/graphql"
 tokens = {
     "20616147375": "gAAAAABqT_l8q0dToIn7AlWTMnlBn6mQlCTss1Bn_GoN1wMTUdCR-Ql-RzMcKY1Yrbacuf2nWlvTBLMDYVfSrdwzQy2Xq-cYjw==",
 }
+
+OTROS_DOC_CODE = '-'
+
+
+def billing_entity_type_code(document_type_id):
+    """Código de tipo de documento para la API de facturación. OTROS envía '-'."""
+    code = str(document_type_id or '').strip()
+    if code in (OTROS_DOC_CODE, ''):
+        return OTROS_DOC_CODE
+    try:
+        return int(code)
+    except (TypeError, ValueError):
+        return code
+
+
+def graphql_entity_type_literal(document_type_id):
+    code = billing_entity_type_code(document_type_id)
+    if isinstance(code, int):
+        return str(code)
+    return json.dumps(str(code))
+
+
+def billing_sender_payload(order_obj):
+    """Datos del remitente para boletas. Si es OTROS o no hay cliente, envía '-'."""
+    client_obj = Client.objects.filter(orderaction__order=order_obj, orderaction__type='R').first()
+    names = ''
+    address = ''
+    document_number = OTROS_DOC_CODE
+    entity_type_id = OTROS_DOC_CODE
+
+    if client_obj:
+        names = str(client_obj.names or '').replace('"', "'")
+        first_address = client_obj.clientaddress_set.first()
+        if first_address:
+            address = str(first_address).replace('"', "'")
+        client_type = client_obj.clienttype_set.all().first()
+        if client_type:
+            document_number = (client_type.document_number or '').strip() or OTROS_DOC_CODE
+            entity_type_id = getattr(client_type.document_type, 'id', OTROS_DOC_CODE) or OTROS_DOC_CODE
+    else:
+        order_action = (
+            OrderAction.objects.filter(order=order_obj, type='R')
+            .select_related('order_addressee')
+            .first()
+        )
+        if order_action and order_action.order_addressee:
+            names = str(order_action.order_addressee.names or '').replace('"', "'")
+
+    return {
+        'names': names,
+        'address': address,
+        'document_number': document_number,
+        'entity_type_id': entity_type_id,
+        'entity_type_literal': graphql_entity_type_literal(entity_type_id),
+        'entity_type_code': billing_entity_type_code(entity_type_id),
+    }
 
 
 def send_bill_commodity_fact(request, order_id):  # FACTURA DE ENCOMIENDA 4FACT
@@ -153,13 +210,9 @@ def send_receipt_commodity_fact(request, order_id):  # BOLETA DE ENCOMIENDA 4FAC
     # n_receipt = get_correlative(order_obj, 'B')
     correlative = order_obj.correlative_sale
     details = OrderDetail.objects.filter(order=order_obj)
-    client_first_address = ""
-    client_obj_sender = Client.objects.filter(orderaction__order=order_obj, orderaction__type='R').first()
-    if client_obj_sender.clientaddress_set.first():
-        client_first_address = client_obj_sender.clientaddress_set.first()
-    # client_document = client_obj_sender.clienttype_set.filter(document_type_id='01').first()
-    client_document_type_obj = client_obj_sender.clienttype_set.all().first()
-    client_document = client_document_type_obj.document_number
+    sender = billing_sender_payload(order_obj)
+    client_first_address = sender['address']
+    client_document = sender['document_number']
     register_date = utc_to_local(order_obj.create_at)
     formatdate = register_date.strftime("%Y-%m-%d")
     hour_date = register_date.strftime("%H:%M:%S")
@@ -209,9 +262,9 @@ def send_receipt_commodity_fact(request, order_id):  # BOLETA DE ENCOMIENDA 4FAC
         mutation RegisterSale  {{
             registerSale(            
                 cliente: {{
-                    razonSocialNombres: "{client_obj_sender.names}",
+                    razonSocialNombres: "{sender['names']}",
                     numeroDocumento: "{client_document}",
-                    codigoTipoEntidad: {int(client_document_type_obj.document_type.id)},
+                    codigoTipoEntidad: {sender['entity_type_literal']},
                     clienteDireccion: "{client_first_address}"
                 }},
                 venta: {{

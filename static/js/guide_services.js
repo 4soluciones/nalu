@@ -9,6 +9,12 @@ var GuideServices = (function ($) {
     var cashClosedWarned = false;
 
     var MSG_CASH_CLOSED = 'La caja se encuentra cerrada. Para registrar encomiendas, primero debe aperturar caja.';
+    var DOC_DNI = '01';
+    var DOC_RUC = '06';
+    var DOC_OTROS = '-';
+    var DOC_DIGIT_LENGTH = {};
+    DOC_DIGIT_LENGTH[DOC_DNI] = 8;
+    DOC_DIGIT_LENGTH[DOC_RUC] = 11;
 
     function urls() {
         return {
@@ -149,7 +155,7 @@ var GuideServices = (function ($) {
         }
 
         function toggleSenderAddress() {
-            var needAddress = $('#e_type_bill').val() === 'F' || $('#e_document_type_sender').val() === '06';
+            var needAddress = $('#e_type_bill').val() === 'F' || $('#e_document_type_sender').val() === DOC_RUC;
             if (needAddress) {
                 $('.e-address-sender-wrap').show();
             } else {
@@ -162,14 +168,32 @@ var GuideServices = (function ($) {
             var t = $(this).val();
             loadDocumentNumbers('E', t);
             if (t === 'F') {
-                $('#e_document_type_sender').val('06');
+                $('#e_document_type_sender').val(DOC_RUC);
+                applyDocInputConstraints($('#e_nro_document_sender'), DOC_RUC);
             }
             toggleSenderAddress();
             recalcEncomiendaTotals();
         });
 
         $('#e_document_type_sender').on('change', function () {
+            applyDocInputConstraints($('#e_nro_document_sender'), $(this).val());
             toggleSenderAddress();
+        });
+        $form.on('change', '.e-document-type-addressee', function () {
+            var $row = $(this).closest('.e-addressee-row');
+            applyDocInputConstraints($row.find('.e-nro-document-addressee'), $(this).val());
+        });
+        $form.on('input', '#e_nro_document_sender, .e-nro-document-addressee', function () {
+            var $input = $(this);
+            var type = $input.is('#e_nro_document_sender')
+                ? $('#e_document_type_sender').val()
+                : $input.closest('.e-addressee-row').find('.e-document-type-addressee').val();
+            applyDocInputConstraints($input, type);
+        });
+        applyDocInputConstraints($('#e_nro_document_sender'), $('#e_document_type_sender').val());
+        $('.e-addressee-row').each(function () {
+            var $row = $(this);
+            applyDocInputConstraints($row.find('.e-nro-document-addressee'), $row.find('.e-document-type-addressee').val());
         });
         $('#e_detail_price').on('input', function () {
             var q = parseFloat($('#e_detail_qty').val()) || 0;
@@ -247,10 +271,14 @@ var GuideServices = (function ($) {
         $('#e_add_addressee').on('click', function () {
             var $clone = $('.e-addressee-row').first().clone();
             $clone.find('input').val('');
+            $clone.find('.nalu-doc-search-group').removeClass('is-searching');
+            $clone.find('.nalu-doc-search-overlay').attr('aria-busy', 'false');
+            $clone.find('.nalu-doc-search-btn').prop('disabled', false);
             $clone.find('.nalu-form-group-action').html(
                 '<label>&nbsp;</label><button type="button" class="nalu-btn nalu-btn-outline nalu-btn-sm e-remove-addressee"><i class="fas fa-minus"></i></button>'
             );
             $('.e-addressee-rows').append($clone);
+            applyDocInputConstraints($clone.find('.e-nro-document-addressee'), $clone.find('.e-document-type-addressee').val());
         });
         $(document).on('click', '.e-remove-addressee', function () {
             if ($('.e-addressee-row').length > 1) $(this).closest('.e-addressee-row').remove();
@@ -270,12 +298,17 @@ var GuideServices = (function ($) {
         $('#e_address_subsidiary, #e_address_destiny, #e_address_delivery, #e_address_sender').val('');
         $('#e_address_destiny').css('background-color', '');
         $('#e_type_guide').val($('#e_type_guide option:first').val()).trigger('change');
-        $('#e_document_type_sender').val('01');
+        $('#e_document_type_sender').val(DOC_DNI);
         $('#e_nro_document_sender, #e_sender, #e_phone_sender').val('');
+        applyDocInputConstraints($('#e_nro_document_sender'), DOC_DNI);
         $('.e-address-sender-wrap').hide();
         $('.e-addressee-row').not(':first').remove();
         $('.e-addressee-row:first').find('input').val('');
         $('.e-addressee-row:first').find('select').prop('selectedIndex', 0);
+        applyDocInputConstraints(
+            $('.e-addressee-row:first').find('.e-nro-document-addressee'),
+            $('.e-addressee-row:first').find('.e-document-type-addressee').val()
+        );
         $('#e_details_body').empty();
         $('#e_detail_desc, #e_detail_price, #e_detail_amount').val('');
         $('#e_detail_qty').val('1');
@@ -402,9 +435,45 @@ var GuideServices = (function ($) {
         $group.find('.nalu-doc-search-btn').prop('disabled', loading);
     }
 
+    function applyDocInputConstraints($input, type) {
+        if (!$input || !$input.length) return;
+        var expected = DOC_DIGIT_LENGTH[type];
+        var val = String($input.val() || '');
+        if (expected) {
+            val = val.replace(/\D/g, '').slice(0, expected);
+            $input.attr('maxlength', expected);
+            $input.attr('inputmode', 'numeric');
+            if ($input.val() !== val) $input.val(val);
+            return;
+        }
+        $input.removeAttr('maxlength');
+        $input.removeAttr('inputmode');
+    }
+
+    function documentNumberError(type, nro, party) {
+        if (type === DOC_OTROS) return '';
+        var expected = DOC_DIGIT_LENGTH[type];
+        if (!expected) return '';
+        var value = String(nro || '').trim();
+        var label = type === DOC_DNI ? 'DNI' : 'RUC';
+        if (!/^\d+$/.test(value) || value.length !== expected) {
+            return 'El ' + party + ' con ' + label + ' debe tener exactamente ' + expected + ' dígitos.';
+        }
+        return '';
+    }
+
     function searchBusiness(nro, type, cb, ui) {
+        if (type === DOC_OTROS) {
+            toastr.info('El tipo OTROS no consulta RENIEC/SUNAT');
+            return;
+        }
         if (!nro || !String(nro).trim()) {
             toastr.warning('Ingrese número de documento');
+            return;
+        }
+        var lengthError = documentNumberError(type, nro, 'documento');
+        if (lengthError) {
+            toastr.warning(lengthError);
             return;
         }
         setDocSearchLoading(ui, true);
@@ -591,6 +660,40 @@ var GuideServices = (function ($) {
                 toastr.warning('Seleccione origen y destino'); return false;
             }
             if ($('#e_details_body .nalu-guide-e-detail-row').length === 0) { toastr.warning('Agregue detalle de encomienda'); return false; }
+            var senderType = $('#e_document_type_sender').val();
+            if ($('#e_type_bill').val() === 'F' && senderType !== DOC_RUC) {
+                toastr.warning('La factura requiere RUC del remitente.');
+                return false;
+            }
+            var senderDocError = documentNumberError(senderType, $('#e_nro_document_sender').val(), 'remitente');
+            if (senderDocError) { toastr.warning(senderDocError); return false; }
+            if (senderType === DOC_DNI || senderType === DOC_RUC) {
+                if (!$.trim($('#e_sender').val() || '')) {
+                    toastr.warning('El remitente con ' + (senderType === DOC_DNI ? 'DNI' : 'RUC') + ' debe tener nombre.');
+                    return false;
+                }
+            }
+            if (senderType === DOC_RUC && !$.trim($('#e_address_sender').val() || '')) {
+                toastr.warning('El remitente con RUC debe tener dirección.');
+                return false;
+            }
+            var addresseeOk = true;
+            $('.e-addressee-row').each(function () {
+                if (!addresseeOk) return;
+                var $row = $(this);
+                var type = $row.find('.e-document-type-addressee').val();
+                var docError = documentNumberError(type, $row.find('.e-nro-document-addressee').val(), 'destinatario');
+                if (docError) {
+                    toastr.warning(docError);
+                    addresseeOk = false;
+                    return;
+                }
+                if ((type === DOC_DNI || type === DOC_RUC) && !$.trim($row.find('.e-name-addressee').val() || '')) {
+                    toastr.warning('El destinatario con ' + (type === DOC_DNI ? 'DNI' : 'RUC') + ' debe tener nombre.');
+                    addresseeOk = false;
+                }
+            });
+            if (!addresseeOk) return false;
             var phoneOk = false;
             $('.e-phone-addressee').each(function () { if ($(this).val()) phoneOk = true; });
             if (!phoneOk) { toastr.warning('Ingrese teléfono del destinatario'); return false; }

@@ -117,13 +117,14 @@
                         <option value="06">RUC</option>
                         <option value="04">C. EXTRANJERÍA</option>
                         <option value="07">PASAPORTE</option>
+                        <option value="-">OTROS</option>
                     </select>
                 </div>
                 <div class="nalu-form-group nalu-guide-e-field-sm">
                     <label for="e_nro_document_sender">Número</label>
                     <div class="nalu-input-group nalu-doc-search-group" id="e_sender_doc_group">
                         <div class="nalu-doc-search-field">
-                            <input type="text" id="e_nro_document_sender" class="nalu-form-control text-uppercase">
+                            <input type="text" id="e_nro_document_sender" class="nalu-form-control text-uppercase" maxlength="8" inputmode="numeric">
                             <div class="nalu-doc-search-overlay" role="status" aria-live="polite" aria-busy="false">
                                 <span class="nalu-doc-search-overlay-inner">
                                     <i class="fas fa-id-card nalu-doc-search-overlay-icon" aria-hidden="true"></i>
@@ -172,15 +173,18 @@
                     <div class="nalu-form-group nalu-guide-e-field-sm">
                         <label>Documento</label>
                         <select class="nalu-form-control e-document-type-addressee">
-                            <option value="01">DNI</option><option value="06">RUC</option>
-                            <option value="04">C. EXTRANJERÍA</option><option value="07">PASAPORTE</option>
+                            <option value="01">DNI</option>
+                            <option value="06">RUC</option>
+                            <option value="04">C. EXTRANJERÍA</option>
+                            <option value="07">PASAPORTE</option>
+                            <option value="-">OTROS</option>
                         </select>
                     </div>
                     <div class="nalu-form-group nalu-guide-e-field-sm">
                         <label>Número</label>
                         <div class="nalu-input-group nalu-doc-search-group e-addressee-doc-group">
                             <div class="nalu-doc-search-field">
-                                <input type="text" class="nalu-form-control text-uppercase e-nro-document-addressee">
+                                <input type="text" class="nalu-form-control text-uppercase e-nro-document-addressee" maxlength="8" inputmode="numeric">
                                 <div class="nalu-doc-search-overlay" role="status" aria-live="polite" aria-busy="false">
                                     <span class="nalu-doc-search-overlay-inner">
                                         <i class="fas fa-id-card nalu-doc-search-overlay-icon" aria-hidden="true"></i>
