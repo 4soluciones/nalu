@@ -2535,6 +2535,10 @@ button.nalu-btn-search {
     min-width: 2.2rem;
     flex-shrink: 0;
 }
+.nalu-guide-service-e .nalu-doc-search-group.is-search-disabled .nalu-doc-search-btn {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
 .nalu-guide-service-e .nalu-doc-search-btn-spinner {
     display: none;
     width: 14px;

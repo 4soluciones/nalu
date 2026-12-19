@@ -170,18 +170,23 @@ var GuideServices = (function ($) {
             if (t === 'F') {
                 $('#e_document_type_sender').val(DOC_RUC);
                 applyDocInputConstraints($('#e_nro_document_sender'), DOC_RUC);
+                syncDocSearchAvailability($('#e_sender_doc_group'), DOC_RUC);
             }
             toggleSenderAddress();
             recalcEncomiendaTotals();
         });
 
         $('#e_document_type_sender').on('change', function () {
-            applyDocInputConstraints($('#e_nro_document_sender'), $(this).val());
+            var type = $(this).val();
+            applyDocInputConstraints($('#e_nro_document_sender'), type);
+            syncDocSearchAvailability($('#e_sender_doc_group'), type);
             toggleSenderAddress();
         });
         $form.on('change', '.e-document-type-addressee', function () {
             var $row = $(this).closest('.e-addressee-row');
-            applyDocInputConstraints($row.find('.e-nro-document-addressee'), $(this).val());
+            var type = $(this).val();
+            applyDocInputConstraints($row.find('.e-nro-document-addressee'), type);
+            syncDocSearchAvailability($row.find('.e-addressee-doc-group'), type);
         });
         $form.on('input', '#e_nro_document_sender, .e-nro-document-addressee', function () {
             var $input = $(this);
@@ -191,9 +196,12 @@ var GuideServices = (function ($) {
             applyDocInputConstraints($input, type);
         });
         applyDocInputConstraints($('#e_nro_document_sender'), $('#e_document_type_sender').val());
+        syncDocSearchAvailability($('#e_sender_doc_group'), $('#e_document_type_sender').val());
         $('.e-addressee-row').each(function () {
             var $row = $(this);
-            applyDocInputConstraints($row.find('.e-nro-document-addressee'), $row.find('.e-document-type-addressee').val());
+            var type = $row.find('.e-document-type-addressee').val();
+            applyDocInputConstraints($row.find('.e-nro-document-addressee'), type);
+            syncDocSearchAvailability($row.find('.e-addressee-doc-group'), type);
         });
         $('#e_detail_price').on('input', function () {
             var q = parseFloat($('#e_detail_qty').val()) || 0;
@@ -241,6 +249,12 @@ var GuideServices = (function ($) {
         });
 
         function triggerDocumentSearch($input) {
+            var type = $input.is('#e_nro_document_sender')
+                ? $('#e_document_type_sender').val()
+                : $input.closest('.e-addressee-row').find('.e-document-type-addressee').val();
+            if (!canSearchReniecSunat(type)) {
+                return;
+            }
             if ($input.is('#e_nro_document_sender')) {
                 searchSender();
                 return;
@@ -278,7 +292,9 @@ var GuideServices = (function ($) {
                 '<label>&nbsp;</label><button type="button" class="nalu-btn nalu-btn-outline nalu-btn-sm e-remove-addressee"><i class="fas fa-minus"></i></button>'
             );
             $('.e-addressee-rows').append($clone);
-            applyDocInputConstraints($clone.find('.e-nro-document-addressee'), $clone.find('.e-document-type-addressee').val());
+            var cloneType = $clone.find('.e-document-type-addressee').val();
+            applyDocInputConstraints($clone.find('.e-nro-document-addressee'), cloneType);
+            syncDocSearchAvailability($clone.find('.e-addressee-doc-group'), cloneType);
         });
         $(document).on('click', '.e-remove-addressee', function () {
             if ($('.e-addressee-row').length > 1) $(this).closest('.e-addressee-row').remove();
@@ -301,14 +317,17 @@ var GuideServices = (function ($) {
         $('#e_document_type_sender').val(DOC_DNI);
         $('#e_nro_document_sender, #e_sender, #e_phone_sender').val('');
         applyDocInputConstraints($('#e_nro_document_sender'), DOC_DNI);
+        syncDocSearchAvailability($('#e_sender_doc_group'), DOC_DNI);
         $('.e-address-sender-wrap').hide();
         $('.e-addressee-row').not(':first').remove();
         $('.e-addressee-row:first').find('input').val('');
         $('.e-addressee-row:first').find('select').prop('selectedIndex', 0);
+        var firstAddresseeType = $('.e-addressee-row:first').find('.e-document-type-addressee').val();
         applyDocInputConstraints(
             $('.e-addressee-row:first').find('.e-nro-document-addressee'),
-            $('.e-addressee-row:first').find('.e-document-type-addressee').val()
+            firstAddresseeType
         );
+        syncDocSearchAvailability($('.e-addressee-row:first').find('.e-addressee-doc-group'), firstAddresseeType);
         $('#e_details_body').empty();
         $('#e_detail_desc, #e_detail_price, #e_detail_amount').val('');
         $('#e_detail_qty').val('1');
@@ -435,6 +454,19 @@ var GuideServices = (function ($) {
         $group.find('.nalu-doc-search-btn').prop('disabled', loading);
     }
 
+    function canSearchReniecSunat(type) {
+        return type === DOC_DNI || type === DOC_RUC;
+    }
+
+    function syncDocSearchAvailability($group, type) {
+        if (!$group || !$group.length) return;
+        var canSearch = canSearchReniecSunat(type);
+        $group.toggleClass('is-search-disabled', !canSearch);
+        $group.find('.nalu-doc-search-btn')
+            .prop('disabled', !canSearch)
+            .attr('title', canSearch ? 'Buscar documento' : 'La consulta RENIEC/SUNAT solo aplica para DNI y RUC');
+    }
+
     function applyDocInputConstraints($input, type) {
         if (!$input || !$input.length) return;
         var expected = DOC_DIGIT_LENGTH[type];
@@ -462,16 +494,21 @@ var GuideServices = (function ($) {
         return '';
     }
 
+    function searchLengthError(type, nro) {
+        var expected = DOC_DIGIT_LENGTH[type];
+        var label = type === DOC_DNI ? 'DNI' : 'RUC';
+        var value = String(nro || '').trim();
+        if (!/^\d+$/.test(value) || value.length !== expected) {
+            return 'El ' + label + ' debe tener ' + expected + ' dígitos.';
+        }
+        return '';
+    }
+
     function searchBusiness(nro, type, cb, ui) {
-        if (type === DOC_OTROS) {
-            toastr.info('El tipo OTROS no consulta RENIEC/SUNAT');
+        if (!canSearchReniecSunat(type)) {
             return;
         }
-        if (!nro || !String(nro).trim()) {
-            toastr.warning('Ingrese número de documento');
-            return;
-        }
-        var lengthError = documentNumberError(type, nro, 'documento');
+        var lengthError = searchLengthError(type, nro);
         if (lengthError) {
             toastr.warning(lengthError);
             return;

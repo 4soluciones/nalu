@@ -1017,8 +1017,20 @@ def resolve_order_unit(unit_value):
 
 def get_name_business(request):
     if request.method == 'GET':
-        nro_document = request.GET.get('nro_document', '')
+        nro_document = str(request.GET.get('nro_document', '') or '').strip()
         type_document = str(request.GET.get('type', ''))
+        if type_document not in (DNI_CODE, RUC_CODE):
+            return JsonResponse(
+                {'error': 'La consulta RENIEC/SUNAT solo aplica para DNI y RUC.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+        expected = DOC_DIGIT_LENGTH[type_document]
+        label = 'DNI' if type_document == DNI_CODE else 'RUC'
+        if not nro_document.isdigit() or len(nro_document) != expected:
+            return JsonResponse(
+                {'error': f'El {label} debe tener {expected} dígitos.'},
+                status=HTTPStatus.BAD_REQUEST,
+            )
         result = ''
         address = ''
         age = ''
