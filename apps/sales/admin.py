@@ -10,3 +10,5 @@ class UnitAdmin(admin.ModelAdmin):
 
 admin.site.register(models.Unit, UnitAdmin)
 admin.site.register(models.Client)
+admin.site.register(models.OrderBill)
+admin.site.register(models.OrderCreditNote)

@@ -38,6 +38,7 @@ from apps.comercial.view_correlative import (
 )
 from apps.sales.api_FACT import (
     annul_invoice,
+    fact_sale_pdf_url,
     get_sale_by_id,
     send_bill_commodity_fact,
     send_receipt_commodity_fact,
@@ -866,6 +867,7 @@ def create_order(request):
             r = send_bill_commodity_fact(request, order_obj.id)
             _document_type = 'F'
             if r.get('success'):
+                operation_id = r.get('operationId') or 0
                 order_bill_obj = OrderBill(order=order_obj,
                                            serial=r.get('serie'),
                                            type=r.get('tipo_de_comprobante'),
@@ -873,7 +875,8 @@ def create_order(request):
                                            n_receipt=r.get('numero'),
                                            status='E',
                                            created_at=order_obj.create_at,
-                                           invoice_id=r.get('operationId'),
+                                           invoice_id=operation_id,
+                                           sunat_enlace_pdf=fact_sale_pdf_url(operation_id),
                                            company=order_obj.company
                                            )
                 order_bill_obj.save()
@@ -893,6 +896,7 @@ def create_order(request):
             r = send_receipt_commodity_fact(request, order_obj.id)
             _document_type = 'B'
             if r.get('success'):
+                operation_id = r.get('operationId') or 0
                 order_bill_obj = OrderBill(order=order_obj,
                                            serial=r.get('serie'),
                                            type=r.get('tipo_de_comprobante'),
@@ -900,7 +904,8 @@ def create_order(request):
                                            n_receipt=r.get('numero'),
                                            status='E',
                                            created_at=order_obj.create_at,
-                                           invoice_id=r.get('operationId'),
+                                           invoice_id=operation_id,
+                                           sunat_enlace_pdf=fact_sale_pdf_url(operation_id),
                                            company=order_obj.company
                                            )
                 order_bill_obj.save()

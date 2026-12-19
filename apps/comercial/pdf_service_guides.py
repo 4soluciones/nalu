@@ -516,7 +516,7 @@ def _bill_totals_table(order_obj, width=None):
         ('BOTTOMPADDING', (0, 0), (-1, -1), 1),
         ('TOPPADDING', (0, 0), (-1, -1), 1),
     ]))
-    return tbl, total
+    return tbl, total, igv_total
 
 
 SECTION_STYLE = ParagraphStyle(
@@ -812,9 +812,72 @@ def _totals_table(order_obj, show_igv=False, width=None, font_size=8):
     return tbl, total
 
 
-def _qr_block(order_obj, width=None):
+def _bill_client_obj(order_obj):
+    billing_client = getattr(order_obj, 'client', None)
+    if billing_client:
+        return billing_client
+    sender = OrderAction.objects.filter(order=order_obj, type='R').select_related('client').first()
+    if sender and sender.client_id:
+        return sender.client
+    return None
+
+
+def _bill_client_doc_sunat_code(client_obj):
+    if not client_obj:
+        return '-'
+    client_type = client_obj.clienttype_set.select_related('document_type').first()
+    if not client_type:
+        return '-'
+    doc = client_type.document_type
+    raw = (getattr(doc, 'sunat_code', None) or getattr(doc, 'id', None) or '')
+    raw = str(raw).strip()
+    if not raw or raw == '-':
+        return '-'
+    try:
+        return str(int(raw))
+    except (TypeError, ValueError):
+        return raw.lstrip('0') or raw
+
+
+def _bill_qr_payload(order_obj, igv_total, total):
+    """QR SUNAT: RUC|01/03|serie|correlativo|igv|total|fecha|tipo_doc_cliente||"""
+    company = getattr(order_obj, 'company', None)
+    ruc = (company.ruc if company and company.ruc else '') or ''
+    order_bill = getattr(order_obj, 'orderbill', None)
+    bill_type = str(getattr(order_bill, 'type', '') or '')
+    if bill_type in ('1', 'F', '01') or order_obj.type_document == 'F':
+        tipo_cpe = '01'
+    else:
+        tipo_cpe = '03'
+    serie = order_obj.serial or getattr(order_bill, 'serial', None) or ''
+    correlativo = order_obj.correlative_sale or ''
+    if not correlativo and getattr(order_bill, 'n_receipt', None):
+        correlativo = str(order_bill.n_receipt)
+    bill_created_at = getattr(order_bill, 'created_at', None)
+    local_dt = utc_to_local(bill_created_at or order_obj.create_at)
+    fecha_qr = local_dt.strftime('%Y-%m-%d') if local_dt else ''
+    client_obj = _bill_client_obj(order_obj)
+    tipo_doc_cliente = _bill_client_doc_sunat_code(client_obj)
+    return '|'.join([
+        str(ruc),
+        tipo_cpe,
+        str(serie),
+        str(correlativo),
+        str(round(decimal.Decimal(igv_total or 0), 2)),
+        str(round(decimal.Decimal(total or 0), 2)),
+        fecha_qr,
+        str(tipo_doc_cliente),
+        '',
+        '',
+    ])
+
+
+def _qr_block(order_obj, width=None, igv_total=None, total=None):
     wt = width or THERMAL_WT
-    datatable = f'{order_obj.serial},{order_obj.correlative_sale}'
+    if igv_total is None or total is None:
+        datatable = f'{order_obj.serial},{order_obj.correlative_sale}'
+    else:
+        datatable = _bill_qr_payload(order_obj, igv_total, total)
     tbl = Table([(_qr_code(datatable), '')], colWidths=[wt * 0.99, wt * 0.01])
     tbl.setStyle(TableStyle([
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
@@ -1083,7 +1146,7 @@ def build_bill_encomienda(order_obj, pk, request=None):
     if details:
         elements.extend(details)
 
-    total_tbl, total = _bill_totals_table(order_obj, width=BILL_WT)
+    total_tbl, total, igv_total = _bill_totals_table(order_obj, width=BILL_WT)
     elements.extend([
         Spacer(1, 1),
         _separator(BILL_WT),
@@ -1097,7 +1160,7 @@ def build_bill_encomienda(order_obj, pk, request=None):
         ),
         Paragraph('Emitido mediante PROVEEDOR autorizado por la SUNAT', s['left']),
         Spacer(1, 1),
-        _qr_block(order_obj, width=BILL_WT),
+        _qr_block(order_obj, width=BILL_WT, igv_total=igv_total, total=total),
         Spacer(1, 1),
         *_footer_terms_flowables('E'),
         Spacer(1, 1),

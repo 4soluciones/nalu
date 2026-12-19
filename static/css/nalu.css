@@ -4248,3 +4248,189 @@ button.nalu-btn-search {
         display: none;
     }
 }
+
+/* Comprobantes electrónicos */
+.nalu-evoucher-page .nalu-evoucher-hero {
+    background: linear-gradient(135deg, #1a3a5c 0%, #2563eb 55%, #3b82f6 100%);
+}
+.nalu-evoucher-output {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+.nalu-evoucher-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.85rem;
+}
+.nalu-evoucher-summary-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+.nalu-evoucher-summary-card.muted { background: #f8fafc; }
+.nalu-evoucher-summary-card.info {
+    background: linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%);
+    border-color: #bfdbfe;
+}
+.nalu-evoucher-summary-label {
+    display: block;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    margin-bottom: 0.25rem;
+}
+.nalu-evoucher-summary-value {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.15rem;
+    color: #0f172a;
+}
+.nalu-evoucher-summary-value.small {
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+.nalu-evoucher-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+.nalu-evoucher-badge-b { background: #dbeafe; color: #1d4ed8; }
+.nalu-evoucher-badge-f { background: #ede9fe; color: #6d28d9; }
+.nalu-evoucher-badge-nc { background: #ffedd5; color: #c2410c; }
+.nalu-report-action-group {
+    display: flex;
+    gap: 0.3rem;
+    justify-content: center;
+}
+.nalu-report-action-nc { color: #2563eb; border-color: #bfdbfe; }
+.nalu-report-action-nc:hover { background: #eff6ff; color: #1d4ed8; }
+.nalu-report-action-muted { opacity: 0.45; cursor: not-allowed; }
+.nalu-report-sede-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+#credit-note-modal { z-index: 1060; }
+#credit-note-modal .modal-dialog { pointer-events: auto; }
+.nalu-credit-note-modal-dialog { max-width: 920px; }
+.nalu-credit-note-modal .modal-header {
+    border-bottom: 1px solid #e2e8f0;
+    padding: 1.1rem 1.25rem;
+    position: relative;
+}
+.nalu-credit-note-modal .modal-header .nalu-prog-modal-header-content {
+    min-width: 0;
+    flex: 1;
+}
+.nalu-credit-note-modal-icon {
+    background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+    color: #fff;
+}
+.nalu-credit-note-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+.nalu-credit-note-section {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1rem 1.1rem;
+}
+.nalu-credit-note-section-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #475569;
+    margin: 0 0 0.75rem;
+}
+.nalu-credit-note-section-title i {
+    margin-right: 0.35rem;
+    color: #2563eb;
+}
+.nalu-credit-note-origin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 0.75rem;
+}
+.nalu-credit-note-origin-item span {
+    display: block;
+    font-size: 0.72rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.nalu-credit-note-origin-item strong {
+    display: block;
+    margin-top: 0.15rem;
+    color: #0f172a;
+    font-size: 0.95rem;
+}
+.nalu-credit-note-client-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.75rem 0.9rem;
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+}
+.nalu-credit-note-client-card strong { color: #0f172a; font-size: 1rem; }
+.nalu-credit-note-client-card span { color: #64748b; font-size: 0.85rem; }
+.nalu-credit-note-hint {
+    font-size: 0.82rem;
+    color: #64748b;
+    margin: -0.35rem 0 0.75rem;
+}
+.nalu-credit-note-qty-fixed {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    padding: 0.25rem 0.55rem;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 700;
+    font-size: 0.95rem;
+}
+.nalu-credit-note-subtotal-row td {
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    font-size: 0.88rem;
+    color: #475569;
+}
+.nalu-credit-note-total-row td {
+    background: #eff6ff;
+    border-top: 2px solid #bfdbfe;
+    font-size: 0.95rem;
+}
+.nalu-credit-note-footer {
+    border-top: 1px solid #e2e8f0;
+    padding: 0.85rem 1.25rem;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+@media (max-width: 768px) {
+    .nalu-credit-note-modal-dialog {
+        margin: 0.5rem;
+        max-width: calc(100% - 1rem);
+    }
+    .nalu-evoucher-table { min-width: 900px; }
+}
